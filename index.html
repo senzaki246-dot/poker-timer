@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ポーカートーナメントタイマー</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1f2937;
+    --accent: #f59e0b;
+    --accent2: #d97706;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #f9fafb;
+    --text2: #9ca3af;
+    --border: #374151;
+    --radius: 12px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===== NAV ===== */
+  nav {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  nav button {
+    flex: 1;
+    padding: 14px 8px;
+    background: none;
+    border: none;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: .5px;
+    transition: color .2s, border-bottom .2s;
+    border-bottom: 3px solid transparent;
+  }
+  nav button.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ===== PAGES ===== */
+  .page { display: none; flex: 1; overflow-y: auto; padding: 16px; }
+  .page.active { display: flex; flex-direction: column; gap: 16px; }
+
+  /* ===== TIMER PAGE ===== */
+  .level-badge {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .timer-ring-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin: 0 auto;
+  }
+  .timer-ring-wrap svg {
+    position: absolute;
+    top: 0; left: 0;
+    transform: rotate(-90deg);
+  }
+  #ring-bg { stroke: var(--surface2); }
+  #ring-fg {
+    stroke: var(--accent);
+    transition: stroke-dashoffset .9s linear, stroke .3s;
+  }
+  .timer-inner {
+    position: relative;
+    text-align: center;
+  }
+  .timer-display {
+    font-size: 64px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .timer-label { font-size: 12px; color: var(--text2); margin-top: 4px; letter-spacing: 1px; }
+
+  .blinds-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .blinds-title { font-size: 11px; color: var(--text2); letter-spacing: 1px; margin-bottom: 12px; }
+  .blinds-values {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+  }
+  .blind-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .blind-num { font-size: 32px; font-weight: 800; color: var(--accent); }
+  .blind-lbl { font-size: 11px; color: var(--text2); letter-spacing: 1px; }
+  .blind-sep { font-size: 28px; color: var(--border); align-self: center; }
+
+  .next-blinds {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text2);
+  }
+  .next-blinds span:last-child { color: var(--text); font-weight: 600; }
+
+  .ctrl-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+  .btn {
+    border: none;
+    border-radius: var(--radius);
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+    active: opacity:.8;
+  }
+  .btn:active { transform: scale(.96); opacity: .8; }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-size: 18px;
+    padding: 16px 40px;
+  }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 15px;
+    padding: 16px 20px;
+  }
+  .btn-danger { background: var(--red); color: #fff; font-size: 15px; padding: 16px 20px; }
+  .btn-sm {
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 13px;
+    padding: 8px 14px;
+    border-radius: 8px;
+  }
+
+  .info-row {
+    display: flex;
+    gap: 12px;
+  }
+  .info-card {
+    flex: 1;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 14px;
+    text-align: center;
+  }
+  .info-card .val { font-size: 22px; font-weight: 800; }
+  .info-card .lbl { font-size: 11px; color: var(--text2); margin-top: 4px; letter-spacing: 1px; }
+
+  /* ===== SETTINGS PAGE ===== */
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text2);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 4px;
+  }
+
+  .card { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+
+  .field-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .field-row:last-child { border-bottom: none; }
+  .field-label { flex: 1; font-size: 15px; }
+  .field-sub { font-size: 12px; color: var(--text2); }
+  input[type=number], input[type=text] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    padding: 8px 12px;
+    width: 100px;
+    text-align: right;
+    -moz-appearance: textfield;
+  }
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+  /* ===== BLINDS STRUCTURE ===== */
+  .blind-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .blind-table th {
+    background: var(--surface2);
+    color: var(--text2);
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 8px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .blind-table td {
+    padding: 0;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .blind-table tr.current-level td { background: rgba(245,158,11,.08); }
+  .blind-table tr.current-level td:first-child {
+    border-left: 3px solid var(--accent);
+  }
+  .blind-table input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    text-align: center;
+    font-size: 14px;
+    padding: 10px 4px;
+    color: var(--text);
+  }
+  .blind-table input:focus { background: var(--surface2); outline: 2px solid var(--accent); }
+  .level-num {
+    padding: 10px 8px;
+    color: var(--text2);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .break-row td { background: rgba(16,185,129,.06); }
+  .break-row input { color: var(--green); }
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--red);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 10px 8px;
+    line-height: 1;
+  }
+  .add-row-btns {
+    display: flex;
+    gap: 10px;
+    padding: 4px 0;
+  }
+  .btn-add {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 12px;
+    cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .btn-add:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.7);
+    z-index: 200;
+    align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    animation: slideUp .25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal h3 { margin-bottom: 20px; font-size: 18px; }
+  .modal-fields { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .modal-field { display: flex; align-items: center; gap: 12px; }
+  .modal-field label { flex: 1; font-size: 15px; }
+  .modal-field input { width: 120px; }
+  .modal-actions { display: flex; gap: 12px; }
+  .modal-actions button { flex: 1; padding: 14px; border-radius: var(--radius); border: none; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .btn-confirm { background: var(--accent); color: #000; }
+  .btn-cancel { background: var(--surface2); color: var(--text); }
+
+  /* alert blink */
+  @keyframes alertBlink {
+    0%,100% { background: var(--bg); }
+    50% { background: #1a0f00; }
+  }
+  body.alerting { animation: alertBlink 1s infinite; }
+
+  .paused-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+  }
+  .timer-ring-wrap.paused .paused-overlay { display: flex; }
+</style>
+</head>
+<body>
+
+<nav>
+  <button class="active" onclick="showPage('timer')">⏱ タイマー</button>
+  <button onclick="showPage('structure')">📋 ブラインド</button>
+  <button onclick="showPage('settings')">⚙️ 設定</button>
+</nav>
+
+<!-- TIMER PAGE -->
+<div id="page-timer" class="page active">
+  <div class="level-badge" id="level-badge">LEVEL 1</div>
+
+  <div class="timer-ring-wrap" id="ring-wrap">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle id="ring-bg" cx="130" cy="130" r="116" fill="none" stroke-width="12"/>
+      <circle id="ring-fg" cx="130" cy="130" r="116" fill="none" stroke-width="12"
+        stroke-linecap="round" stroke-dasharray="729" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-inner">
+      <div class="timer-display" id="timer-display">20:00</div>
+      <div class="timer-label">REMAINING</div>
+    </div>
+    <div class="paused-overlay">⏸</div>
+  </div>
+
+  <div class="blinds-card">
+    <div class="blinds-title">CURRENT BLINDS</div>
+    <div class="blinds-values">
+      <div class="blind-item">
+        <div class="blind-num" id="cur-sb">100</div>
+        <div class="blind-lbl">SB</div>
+      </div>
+      <div class="blind-sep">/</div>
+      <div class="blind-item">
+        <div class="blind-num" id="cur-bb">200</div>
+        <div class="blind-lbl">BB</div>
+      </div>
+      <div class="blind-sep">/</div>
+      <div class="blind-item">
+        <div class="blind-num" id="cur-ante">200</div>
+        <div class="blind-lbl">ANTE</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="next-blinds" id="next-blinds-row">
+    <span>NEXT</span>
+    <span id="next-blinds-txt">200 / 400 / 400</span>
+  </div>
+
+  <div class="ctrl-row">
+    <button class="btn btn-secondary" onclick="prevLevel()">◀ 前</button>
+    <button class="btn btn-primary" id="btn-start" onclick="toggleTimer()">▶ 開始</button>
+    <button class="btn btn-secondary" onclick="nextLevel()">次 ▶</button>
+  </div>
+
+  <div class="info-row">
+    <div class="info-card">
+      <div class="val" id="info-players" style="color:var(--green)">0</div>
+      <div class="lbl">PLAYERS</div>
+    </div>
+    <div class="info-card">
+      <div class="val" id="info-entries" style="color:var(--accent)">0</div>
+      <div class="lbl">ENTRIES</div>
+    </div>
+    <div class="info-card">
+      <div class="val" id="info-prize" style="color:var(--text)">¥0</div>
+      <div class="lbl">PRIZE POOL</div>
+    </div>
+  </div>
+</div>
+
+<!-- BLIND STRUCTURE PAGE -->
+<div id="page-structure" class="page">
+  <div class="section-title">ブラインド構成</div>
+  <div class="card">
+    <table class="blind-table">
+      <thead>
+        <tr>
+          <th style="width:36px">#</th>
+          <th>SB</th>
+          <th>BB</th>
+          <th>ANTE</th>
+          <th>時間(分)</th>
+          <th style="width:36px"></th>
+        </tr>
+      </thead>
+      <tbody id="blind-tbody"></tbody>
+    </table>
+  </div>
+  <div class="add-row-btns">
+    <button class="btn-add" onclick="addLevel()">＋ レベル追加</button>
+    <button class="btn-add" onclick="addBreak()" style="color:var(--green)">☕ 休憩追加</button>
+  </div>
+</div>
+
+<!-- SETTINGS PAGE -->
+<div id="page-settings" class="page">
+  <div class="section-title">トーナメント情報</div>
+  <div class="card">
+    <div class="field-row">
+      <div class="field-label">参加人数</div>
+      <input type="number" id="s-players" min="1" value="20" onchange="saveSettings()">
+    </div>
+    <div class="field-row">
+      <div class="field-label">エントリー数</div>
+      <input type="number" id="s-entries" min="1" value="20" onchange="saveSettings()">
+    </div>
+    <div class="field-row">
+      <div class="field-label">
+        バイイン
+        <div class="field-sub">円</div>
+      </div>
+      <input type="number" id="s-buyin" min="0" value="5000" onchange="saveSettings()">
+    </div>
+    <div class="field-row">
+      <div class="field-label">
+        デフォルトレベル時間
+        <div class="field-sub">分</div>
+      </div>
+      <input type="number" id="s-default-time" min="1" value="20" onchange="saveSettings()">
+    </div>
+  </div>
+
+  <div class="section-title">アラート</div>
+  <div class="card">
+    <div class="field-row">
+      <div class="field-label">
+        レベルアップ前アラート
+        <div class="field-sub">秒前に通知</div>
+      </div>
+      <input type="number" id="s-alert" min="0" value="30" onchange="saveSettings()">
+    </div>
+  </div>
+
+  <button class="btn btn-danger" style="width:100%;padding:16px;font-size:16px" onclick="resetAll()">
+    🔄 リセット（初期値に戻す）
+  </button>
+</div>
+
+<!-- Level-up modal -->
+<div class="modal-overlay" id="levelup-modal">
+  <div class="modal">
+    <h3 id="modal-title">🃏 レベルアップ！</h3>
+    <div id="modal-body" style="margin-bottom:20px;color:var(--text2);font-size:15px;line-height:1.6"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">閉じる</button>
+      <button class="btn-confirm" onclick="confirmNextLevel()">次へ ▶</button>
+    </div>
+  </div>
+</div>
+
+<audio id="beep-short" preload="auto"></audio>
+<audio id="beep-long" preload="auto"></audio>
+
+<script>
+// ===== STATE =====
+let levels = [
+  {sb:50,  bb:100,  ante:100,  min:20},
+  {sb:75,  bb:150,  ante:150,  min:20},
+  {sb:100, bb:200,  ante:200,  min:20},
+  {sb:150, bb:300,  ante:300,  min:20},
+  {sb:200, bb:400,  ante:400,  min:20},
+  {sb:300, bb:600,  ante:600,  min:20, isBreak:true, label:'BREAK'},
+  {sb:400, bb:800,  ante:800,  min:20},
+  {sb:500, bb:1000, ante:1000, min:20},
+  {sb:600, bb:1200, ante:1200, min:20},
+  {sb:800, bb:1600, ante:1600, min:20},
+  {sb:1000,bb:2000, ante:2000, min:20},
+];
+
+let settings = {
+  players: 20,
+  entries: 20,
+  buyin: 5000,
+  defaultTime: 20,
+  alertSec: 30,
+};
+
+let currentLevel = 0;
+let running = false;
+let remaining = 0; // seconds
+let timerInterval = null;
+let alertFired = false;
+
+const CIRC = 2 * Math.PI * 116;
+
+// ===== INIT =====
+function init() {
+  loadData();
+  renderStructure();
+  updateTimerUI();
+  updateInfoUI();
+  syncSettingsForm();
+}
+
+function loadData() {
+  try {
+    const d = JSON.parse(localStorage.getItem('pokerTimer') || '{}');
+    if (d.levels) levels = d.levels;
+    if (d.settings) settings = { ...settings, ...d.settings };
+    if (d.currentLevel !== undefined) currentLevel = d.currentLevel;
+    remaining = levels[currentLevel]?.min * 60 || settings.defaultTime * 60;
+    if (d.remaining !== undefined) remaining = d.remaining;
+  } catch(e) {}
+}
+
+function saveData() {
+  localStorage.setItem('pokerTimer', JSON.stringify({ levels, settings, currentLevel, remaining }));
+}
+
+// ===== NAV =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'structure') renderStructure();
+}
+
+// ===== TIMER LOGIC =====
+function toggleTimer() {
+  if (running) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  if (currentLevel >= levels.length) return;
+  running = true;
+  document.getElementById('btn-start').textContent = '⏸ 一時停止';
+  document.getElementById('ring-wrap').classList.remove('paused');
+  clearInterval(timerInterval);
+  timerInterval = setInterval(tick, 1000);
+  saveData();
+}
+
+function pauseTimer() {
+  running = false;
+  document.getElementById('btn-start').textContent = '▶ 再開';
+  document.getElementById('ring-wrap').classList.add('paused');
+  clearInterval(timerInterval);
+  saveData();
+}
+
+function tick() {
+  if (remaining <= 0) {
+    levelUp();
+    return;
+  }
+  remaining--;
+  const level = levels[currentLevel];
+  const totalSec = (level?.min || settings.defaultTime) * 60;
+  if (!alertFired && remaining === settings.alertSec && remaining > 0) {
+    alertFired = true;
+    playBeepShort();
+    document.getElementById('ring-fg').style.stroke = '#ef4444';
+  }
+  updateTimerDisplay();
+  updateRing(remaining, totalSec);
+  saveData();
+}
+
+function levelUp() {
+  clearInterval(timerInterval);
+  running = false;
+  playBeepLong();
+  const next = currentLevel + 1;
+  if (next >= levels.length) {
+    showLevelupModal(true);
+    return;
+  }
+  showLevelupModal(false);
+  document.getElementById('ring-wrap').classList.remove('paused');
+}
+
+function confirmNextLevel() {
+  closeModal();
+  currentLevel++;
+  if (currentLevel >= levels.length) return;
+  remaining = levels[currentLevel].min * 60;
+  alertFired = false;
+  document.getElementById('ring-fg').style.stroke = 'var(--accent)';
+  document.getElementById('btn-start').textContent = '▶ 開始';
+  updateTimerUI();
+  renderStructure();
+  saveData();
+  startTimer();
+}
+
+function nextLevel() {
+  if (currentLevel + 1 >= levels.length) return;
+  pauseTimer();
+  currentLevel++;
+  remaining = levels[currentLevel].min * 60;
+  alertFired = false;
+  document.getElementById('ring-fg').style.stroke = 'var(--accent)';
+  document.getElementById('btn-start').textContent = '▶ 開始';
+  updateTimerUI();
+  renderStructure();
+  saveData();
+}
+
+function prevLevel() {
+  if (currentLevel <= 0) return;
+  pauseTimer();
+  currentLevel--;
+  remaining = levels[currentLevel].min * 60;
+  alertFired = false;
+  document.getElementById('ring-fg').style.stroke = 'var(--accent)';
+  document.getElementById('btn-start').textContent = '▶ 開始';
+  updateTimerUI();
+  renderStructure();
+  saveData();
+}
+
+// ===== UI UPDATE =====
+function updateTimerUI() {
+  const level = levels[currentLevel];
+  if (!level) return;
+
+  // badge
+  const isBreak = level.isBreak;
+  document.getElementById('level-badge').textContent =
+    isBreak ? (level.label || 'BREAK') : `LEVEL ${currentLevel + 1}`;
+
+  // display
+  updateTimerDisplay();
+
+  // total ring
+  const totalSec = level.min * 60;
+  updateRing(remaining, totalSec);
+
+  // blinds
+  if (isBreak) {
+    document.getElementById('cur-sb').textContent = '—';
+    document.getElementById('cur-bb').textContent = '—';
+    document.getElementById('cur-ante').textContent = '—';
+  } else {
+    document.getElementById('cur-sb').textContent = fmtNum(level.sb);
+    document.getElementById('cur-bb').textContent = fmtNum(level.bb);
+    document.getElementById('cur-ante').textContent = fmtNum(level.ante);
+  }
+
+  // next blinds
+  const next = levels[currentLevel + 1];
+  if (next) {
+    const nxt = next.isBreak
+      ? (next.label || 'BREAK')
+      : `${fmtNum(next.sb)} / ${fmtNum(next.bb)} / ${fmtNum(next.ante)}`;
+    document.getElementById('next-blinds-txt').textContent = nxt;
+    document.getElementById('next-blinds-row').style.display = '';
+  } else {
+    document.getElementById('next-blinds-row').style.display = 'none';
+  }
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = (remaining % 60).toString().padStart(2, '0');
+  document.getElementById('timer-display').textContent = `${m}:${s}`;
+}
+
+function updateRing(rem, total) {
+  const pct = total > 0 ? rem / total : 0;
+  const offset = CIRC * (1 - pct);
+  document.getElementById('ring-fg').style.strokeDashoffset = offset;
+}
+
+function updateInfoUI() {
+  document.getElementById('info-players').textContent = settings.players;
+  document.getElementById('info-entries').textContent = settings.entries;
+  const prize = settings.entries * settings.buyin;
+  document.getElementById('info-prize').textContent = '¥' + prize.toLocaleString();
+}
+
+// ===== STRUCTURE TABLE =====
+function renderStructure() {
+  const tbody = document.getElementById('blind-tbody');
+  tbody.innerHTML = '';
+  levels.forEach((lv, i) => {
+    const tr = document.createElement('tr');
+    if (i === currentLevel) tr.classList.add('current-level');
+    if (lv.isBreak) tr.classList.add('break-row');
+
+    if (lv.isBreak) {
+      tr.innerHTML = `
+        <td class="level-num">☕</td>
+        <td colspan="3"><input type="text" value="${lv.label || 'BREAK'}"
+          onchange="levels[${i}].label=this.value;saveData()" style="color:var(--green);text-align:center"></td>
+        <td><input type="number" value="${lv.min}" min="1"
+          onchange="levels[${i}].min=+this.value;if(${i}===currentLevel){remaining=levels[${i}].min*60;updateTimerUI();}saveData()"></td>
+        <td><button class="del-btn" onclick="deleteLevel(${i})">✕</button></td>
+      `;
+    } else {
+      const num = levels.slice(0, i).filter(l => !l.isBreak).length + 1;
+      tr.innerHTML = `
+        <td class="level-num">${num}</td>
+        <td><input type="number" value="${lv.sb}" min="0"
+          onchange="levels[${i}].sb=+this.value;updateTimerUI();saveData()"></td>
+        <td><input type="number" value="${lv.bb}" min="0"
+          onchange="levels[${i}].bb=+this.value;updateTimerUI();saveData()"></td>
+        <td><input type="number" value="${lv.ante}" min="0"
+          onchange="levels[${i}].ante=+this.value;updateTimerUI();saveData()"></td>
+        <td><input type="number" value="${lv.min}" min="1"
+          onchange="levels[${i}].min=+this.value;if(${i}===currentLevel){remaining=levels[${i}].min*60;updateTimerUI();}saveData()"></td>
+        <td><button class="del-btn" onclick="deleteLevel(${i})">✕</button></td>
+      `;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function addLevel() {
+  const last = levels.filter(l => !l.isBreak).slice(-1)[0];
+  const t = settings.defaultTime;
+  levels.push({
+    sb: last ? last.sb * 1.5 | 0 : 100,
+    bb: last ? last.bb * 1.5 | 0 : 200,
+    ante: last ? last.ante * 1.5 | 0 : 200,
+    min: t,
+  });
+  saveData();
+  renderStructure();
+}
+
+function addBreak() {
+  levels.push({ isBreak: true, label: 'BREAK', min: 15 });
+  saveData();
+  renderStructure();
+}
+
+function deleteLevel(i) {
+  if (levels.length <= 1) return;
+  levels.splice(i, 1);
+  if (currentLevel >= levels.length) currentLevel = levels.length - 1;
+  remaining = levels[currentLevel].min * 60;
+  saveData();
+  renderStructure();
+  updateTimerUI();
+}
+
+// ===== SETTINGS =====
+function saveSettings() {
+  settings.players = +document.getElementById('s-players').value || 1;
+  settings.entries = +document.getElementById('s-entries').value || 1;
+  settings.buyin = +document.getElementById('s-buyin').value || 0;
+  settings.defaultTime = +document.getElementById('s-default-time').value || 20;
+  settings.alertSec = +document.getElementById('s-alert').value || 30;
+  saveData();
+  updateInfoUI();
+}
+
+function syncSettingsForm() {
+  document.getElementById('s-players').value = settings.players;
+  document.getElementById('s-entries').value = settings.entries;
+  document.getElementById('s-buyin').value = settings.buyin;
+  document.getElementById('s-default-time').value = settings.defaultTime;
+  document.getElementById('s-alert').value = settings.alertSec;
+  updateInfoUI();
+}
+
+function resetAll() {
+  if (!confirm('本当にリセットしますか？')) return;
+  localStorage.removeItem('pokerTimer');
+  location.reload();
+}
+
+// ===== MODAL =====
+function showLevelupModal(isEnd) {
+  const next = levels[currentLevel + 1];
+  document.getElementById('modal-title').textContent = isEnd ? '🏆 トーナメント終了' : '🃏 レベルアップ！';
+  document.getElementById('modal-body').innerHTML = isEnd
+    ? 'すべてのレベルが終了しました。'
+    : `次のブラインド:<br><strong style="color:var(--accent);font-size:20px">${
+        next.isBreak ? (next.label||'BREAK') : `${fmtNum(next.sb)} / ${fmtNum(next.bb)} / ${fmtNum(next.ante)}`
+      }</strong><br><span style="color:var(--text2)">${next.min}分</span>`;
+  document.getElementById('levelup-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('levelup-modal').classList.remove('open');
+}
+
+// ===== AUDIO =====
+function createBeep(freq, dur, vol=0.3) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.start();
+    osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+function playBeepShort() { createBeep(880, 0.3); }
+function playBeepLong() {
+  createBeep(880, 0.2);
+  setTimeout(() => createBeep(1100, 0.4), 250);
+  setTimeout(() => createBeep(1320, 0.6), 550);
+}
+
+// ===== UTILS =====
+function fmtNum(n) {
+  if (!n && n !== 0) return '0';
+  return n >= 1000 ? (n / 1000 % 1 === 0 ? n/1000+'K' : (n/1000).toFixed(1)+'K') : String(n);
+}
+
+// prevent screen sleep (Wake Lock API)
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch(e) {}
+}
+requestWakeLock();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestWakeLock();
+});
+
+init();
+</script>
+</body>
+</html>
